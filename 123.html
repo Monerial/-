@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>МТС P745 Ultimate</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --mts-red: #ff0000;
+            --tg-blue: #0088cc;
+            --gemini-blue: #4285f4;
+            --gold: #ffcf40;
+            --bg: #0f0f12;
+            --card-bg: rgba(28, 28, 30, 0.95);
+            --text: #ffffff;
+            --input-border: #3a3a3c;
+        }
+
+        body { 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            background: var(--bg); color: var(--text);
+            margin: 0; padding: 0; display: flex; justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container { width: 100%; max-width: 480px; padding: 15px; box-sizing: border-box; }
+
+        /* ЭКРАН БЛОКИРОВКИ FACE ID */
+        #authScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 2000;
+            transition: 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .auth-btn {
+            background: none; border: 2px solid var(--mts-red); color: white;
+            padding: 30px; border-radius: 50%; cursor: pointer;
+            margin-top: 30px; transition: 0.3s;
+        }
+
+        /* ШАПКА ПРИЛОЖЕНИЯ */
+        .header {
+            background: linear-gradient(135deg, var(--mts-red), #660000);
+            padding: 25px; border-radius: 28px; text-align: center;
+            box-shadow: 0 10px 30px rgba(255, 0, 0, 0.4); margin-bottom: 20px;
+        }
+
+        .os-badge {
+            font-size: 0.6rem; padding: 4px 12px; border-radius: 10px;
+            text-transform: uppercase; font-weight: 800; margin-top: 8px; display: inline-block;
+        }
+
+        /* КАРТОЧКИ ПОКАЗАТЕЛЕЙ */
+        .card {
+            background: var(--card-bg); border-radius: 28px;
+            padding: 22px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05);
+            position: relative; transition: 0.3s;
+        }
+        .card.gold-border { border-color: var(--gold); box-shadow: 0 0 15px rgba(255, 207, 64, 0.15); }
+
+        /* ИНТЕРФЕЙС GEMINI */
+        .gemini-box {
+            background: rgba(66, 133, 244, 0.1); border: 1px solid rgba(66, 133, 244, 0.3);
+            border-radius: 20px; padding: 15px; margin-bottom: 15px;
+            display: flex; gap: 12px; align-items: flex-start;
+        }
+
+        /* КНОПКИ */
+        .btn { border: none; border-radius: 18px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.2s; }
+        .btn:active { transform: scale(0.98); }
+        .btn-red { background: var(--mts-red); color: white; width: 100%; padding: 16px; }
+        .btn-tg { background: var(--tg-blue); color: white; width: 100%; padding: 12px; margin-bottom: 15px; font-size: 0.9rem; }
+        
+        /* ПОЛЯ ВВОДА */
+        input {
+            width: 100%; padding: 14px; margin: 8px 0;
+            background: rgba(255,255,255,0.05); color: white;
+            border: 1px solid var(--input-border); border-radius: 14px; box-sizing: border-box;
+        }
+
+        .daily-result {
+            background: #ffffff; color: #000000;
+            padding: 15px; border-radius: 20px; text-align: center; margin-top: 15px;
+        }
+        .val-main { font-size: 2.2rem; font-weight: 900; color: var(--mts-red); }
+
+        .hidden { display: none; }
+        label { font-size: 0.7rem; color: #888; font-weight: bold; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="authScreen">
+    <i data-lucide="shield-check" color="red" size="64"></i>
+    <h2 style="margin-top:20px">MTS SECURE ACCESS</h2>
+    <p style="opacity:0.6; font-size: 0.9rem;">P745 System v4.0</p>
+    <button class="auth-btn" onclick="startAuth()">
+        <i data-lucide="scan-face" size="48"></i>
+    </button>
+    <div id="authStatus" style="margin-top:20px; font-size:0.8rem; color:#888;">Нажмите для сканирования</div>
+</div>
+
+<div class="container hidden" id="appContent">
+    <div class="header">
+        <h1 style="margin:0">МТС P745</h1>
+        <div id="osTag" class="os-badge">Анализ системы...</div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px">
+            <span>👤 <b id="userLabel">Админ</b></span>
+            <span id="daysRem" style="color:var(--gold); font-weight:bold"></span>
+        </div>
+        <label><i data-lucide="users" size="12"></i> СОТРУДНИКОВ В СМЕНЕ</label>
+        <input type="number" id="staffCount" value="1" min="1" oninput="render()">
+        
+        <button class="btn btn-tg" onclick="sendToTelegram()">
+            <i data-lucide="send"></i> ОТПРАВИТЬ ОТЧЕТ В TG
+        </button>
+    </div>
+
+    <div class="gemini-box">
+        <i data-lucide="bot" color="#4285f4"></i>
+        <div style="font-size:0.85rem;" id="geminiOutput">Загрузка модулей ИИ...</div>
+    </div>
+
+    <button class="btn btn-red" style="margin-bottom:20px" onclick="addCategory()">
+        <i data-lucide="plus-circle"></i> ДОБАВИТЬ ПОКАЗАТЕЛЬ
+    </button>
+
+    <div id="categoriesList"></div>
+
+    <div style="text-align: center; padding: 20px;">
+        <button onclick="location.reload()" style="background:none; border:none; color:#444; cursor:pointer; text-decoration:underline; font-size:0.8rem">Заблокировать и выйти</button>
+    </div>
+</div>
+
+<script>
+let currentUser = "";
+let db = JSON.parse(localStorage.getItem('mts_p745_final')) || {};
+
+// 1. БИОМЕТРИЯ (FACE ID)
+function startAuth() {
+    const status = document.getElementById('authStatus');
+    status.innerText = "Сканирование...";
+    
+    setTimeout(() => {
+        const authScreen = document.getElementById('authScreen');
+        authScreen.style.transform = "translateY(-100%)";
+        setTimeout(() => {
+            authScreen.classList.add('hidden');
+            document.getElementById('appContent').classList.remove('hidden');
+            initApp();
+        }, 600);
+    }, 1200);
+}
+
+// 2. ИНИЦИАЛИЗАЦИЯ
+function initApp() {
+    checkDevice();
+    if (!currentUser) {
+        currentUser = prompt("Введите имя:") || "Сотрудник";
+        document.getElementById('userLabel').innerText = currentUser;
+        if (!db[currentUser]) db[currentUser] = [];
+    }
+    render();
+}
+
+function checkDevice() {
+    const ua = navigator.userAgent.toLowerCase();
+    const tag = document.getElementById('osTag');
+    const gemini = document.getElementById('geminiOutput');
+
+    if (ua.includes("android")) {
+        tag.innerText = "Android Professional";
+        tag.style.background = "rgba(164, 198, 57, 0.2)";
+        tag.style.color = "#a4c639";
+        gemini.innerText = "Android обнаружен. Система работает стабильно. Ты настоящий профи МТС!";
+    } else if (ua.includes("iphone") || ua.includes("ipad")) {
+        tag.innerText = "iOS (iPhone)";
+        tag.style.background = "rgba(255, 255, 255, 0.1)";
+        tag.style.color = "#fff";
+        gemini.innerText = "Обнаружен iPhone. Красиво, но для суровых графиков P745 лучше подходит Android. Работаем аккуратно.";
+    } else {
+        tag.innerText = "Desktop Mode";
+        gemini.innerText = "Привет! Я готов анализировать твои планы. Добавь первую цель!";
+    }
+    lucide.createIcons();
+}
+
+// 3. КАЛЬКУЛЯТОР И ЛОГИКА
+function getDays() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
+}
+
+function addCategory() {
+    const t = prompt("Название (СИМ, Аксы, Кредиты...):");
+    if (t) {
+        db[currentUser].push({ id: Date.now(), t, goal: 0, pct: 0, fact: 0 });
+        save(); render();
+    }
+}
+
+function save() { localStorage.setItem('mts_p745_final', JSON.stringify(db)); }
+
+function update(id, field, val) {
+    const cat = db[currentUser].find(c => c.id === id);
+    cat[field] = parseFloat(val) || 0;
+    save();
+    render();
+}
+
+function render() {
+    const list = document.getElementById('categoriesList');
+    const staff = parseFloat(document.getElementById('staffCount').value) || 1;
+    const days = getDays();
+    list.innerHTML = '';
+    document.getElementById('daysRem').innerText = `${days} дн. до конца`;
+
+    db[currentUser].forEach(c => {
+        const target = c.goal * (1 + c.pct / 100);
+        const dailyPerPerson = ((target - c.fact) / days) / staff;
+        const prog = Math.min((c.fact / target) * 100, 100) || 0;
+
+        const div = document.createElement('div');
+        div.className = `card ${prog >= 80 ? 'gold-border' : ''}`;
+        div.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center">
+                <strong>${c.t} ${prog >= 100 ? '🏆' : ''}</strong>
+                <span style="font-size:0.8rem; font-weight:bold; color:var(--mts-red)">${Math.round(prog)}%</span>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:10px">
+                <div><label>Цель месяц</label><input type="number" value="${c.goal}" oninput="update(${c.id}, 'goal', this.value)"></div>
+                <div><label>Твой факт</label><input type="number" value="${c.fact}" oninput="update(${c.id}, 'fact', this.value)"></div>
+            </div>
+            <label>Доп. нагрузка %</label>
+            <input type="number" value="${c.pct}" oninput="update(${c.id}, 'pct', this.value)">
+            
+            <div class="daily-result">
+                <div style="font-size:0.65rem; font-weight:bold; color:#666; text-transform:uppercase">План на 1 сотрудника:</div>
+                <div class="val-main">${(dailyPerPerson > 0 ? dailyPerPerson : 0).toFixed(1)}</div>
+            </div>
+            <button onclick="deleteCat(${c.id})" style="background:none; border:none; color:#444; width:100%; margin-top:15px; font-size:0.6rem; cursor:pointer">УДАЛИТЬ ПОКАЗАТЕЛЬ</button>
+        `;
+        list.appendChild(div);
+    });
+    lucide.createIcons();
+}
+
+function deleteCat(id) {
+    if(confirm("Удалить цель?")) {
+        db[currentUser] = db[currentUser].filter(c => c.id !== id);
+        save(); render();
+    }
+}
+
+// 4. ТЕЛЕГРАМ
+function sendToTelegram() {
+    const staff = document.getElementById('staffCount').value;
+    const days = getDays();
+    let msg = `🔴 *МТС P745: ПЛАН НА СМЕНУ*\n`;
+    msg += `👥 Сотрудников: ${staff} | 📅 Дней: ${days}\n`;
+    msg += `----------------------------\n`;
+
+    db[currentUser].forEach(c => {
+        const target = c.goal * (1 + c.pct / 100);
+        const perPerson = ((target - c.fact) / days) / staff;
+        msg += `📍 *${c.t}*: ${(perPerson > 0 ? perPerson : 0).toFixed(1)} на чел.\n`;
+    });
+
+    const url = `https://t.me/share/url?url=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank');
+}
+
+// Запуск иконок
+lucide.createIcons();
+</script>
+</body>
+</html>
